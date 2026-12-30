@@ -45,9 +45,9 @@ import { parseBpeResult } from '../../bpe-data/core/parseBpeResult'
 import { disposeObject3D } from '../../scene3d/core/viewport'
 import { fetchAsset, fetchModel } from './assetLoader'
 import { createBallTrail, updateBallTrail } from './ballTrail'
-import { BATTER_HEIGHT_RANGE_CM, heightPivot, medianHeightM, scaleFrames } from './batterHeight'
+import { heightPivot, heightRangeCm, medianHeightM, scaleFrames } from './batterHeight'
 import { readHitFlight, toBpePose } from './bpePose'
-import { focusDepth, mapShift, pivotDepth } from './cameraFocus'
+import { focusDepth, labelShift, mapShift, pivotDepth } from './cameraFocus'
 import { CAMERA_LIMITS, DEFAULT_FOV, VIEW_PRESETS } from './cameraViews'
 import { mittWrist, planMitt } from './catcherMitt'
 import { medianBatLength, nearestContactFrame } from './contact'
@@ -363,6 +363,8 @@ export class PlayerSceneRuntime {
   private zoneMark!: Group
   /** 由骨架估出的打者身高（cm） */
   readonly estimatedHeightCm: number
+  /** 可輸入的打者身高範圍（cm） */
+  readonly heightRangeCm: [number, number]
   /** 實際採用的打者身高（cm） */
   readonly batterHeightCm: number
   /** 九宮格的上下左右緣（cm） */
@@ -551,6 +553,7 @@ export class PlayerSceneRuntime {
     this.placeGlows()
     this.updateSeats()
     this.updateCatcher()
+    this.placeLabel()
     this.postFx.render()
     this.emit()
     if (this.playing)
@@ -630,7 +633,8 @@ export class PlayerSceneRuntime {
     // 只縮放人：球棒與來球是實測位置，改了會和數據對不上，手由握棒計算接回球棒
     const estimatedM = medianHeightM(this.smooth.batter)
     this.estimatedHeightCm = estimatedM * 100
-    this.batterHeightCm = batterHeightCm == null ? this.estimatedHeightCm : MathUtils.clamp(batterHeightCm, ...BATTER_HEIGHT_RANGE_CM)
+    this.heightRangeCm = heightRangeCm(this.estimatedHeightCm)
+    this.batterHeightCm = batterHeightCm == null ? this.estimatedHeightCm : MathUtils.clamp(batterHeightCm, ...this.heightRangeCm)
     this.strikeZoneCm = getStrikeZone(this.batterHeightCm)
     this.series = this.smooth
     this.lowerHand = pickLowerHand(
@@ -1235,6 +1239,7 @@ export class PlayerSceneRuntime {
     label.position.set(end.x, 0.9, end.z)
     // 標籤放在落點上方，不蓋住落點
     label.center.set(0.5, -0.45)
+    label.frustumCulled = false
     for (const mesh of [this.flightArc, ring, dot, ripple, line, label])
       mesh.renderOrder = 3
     group.add(this.flightArc, ring, dot, ripple, line, label)
@@ -1554,6 +1559,16 @@ export class PlayerSceneRuntime {
     const trail = createSwingTrail(samples)
     trail.material.opacity = SWING_TRAIL.opacity
     return trail
+  }
+
+  /** 落點在畫面邊緣時，距離標籤往內移，字才不會被切掉 */
+  private placeLabel(): void {
+    const label = this.flightLabel
+    if (!label)
+      return
+    const at = label.position.clone().project(this.camera)
+    const width = label.scale.x / (Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect)
+    label.center.x = 0.5 - (at.z < 1 ? labelShift(at.x, width / 2) / width : 0)
   }
 
   /** 接下來的畫面變化用淡化接過去；要在改動鏡頭、燈光、時間之前呼叫 */

@@ -3,8 +3,10 @@ import type { PoseFrameVec } from './types'
 import { Vector3 } from 'three'
 import { estimateHeightM, L_HIP, R_HIP } from './poseSampling'
 
-/** 可輸入的身高範圍（cm）：再矮或再高，手會搆不到實測位置的球棒 */
-export const BATTER_HEIGHT_RANGE_CM = [150, 205] as const
+/** 可輸入的身高範圍（cm）：跟著骨架估出的身高走，差太多時手會搆不到實測位置的球棒 */
+export function heightRangeCm(estimatedCm: number): [number, number] {
+  return [Math.round(estimatedCm * 0.82), Math.round(estimatedCm * 1.12)]
+}
 
 /** 每一格都估一次再取中位數，單一格的骨架誤差才不會影響九宮格高度 */
 export function medianHeightM(frames: readonly PoseFrameVec[]): number {

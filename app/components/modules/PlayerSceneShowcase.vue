@@ -2,7 +2,6 @@
 import type { ViewName } from '~/components/player-scene/core/cameraViews'
 import type { PlayerSceneRuntime, PlayerSceneState } from '~/components/player-scene/core/playerSceneRuntime'
 import { eventLabel } from '~/components/bpe-data/core/format'
-import { BATTER_HEIGHT_RANGE_CM } from '~/components/player-scene/core/batterHeight'
 import { ZH_TW_LABELS } from '~/components/player-scene/core/labels'
 import PlayerScene3d from '~/components/player-scene/PlayerScene3d.vue'
 import PlayerSceneTimeline from './PlayerSceneTimeline.vue'
@@ -26,6 +25,8 @@ const eventOptions = computed(() => entries.value.flatMap((entry, i) =>
 
 const runtime = shallowRef<PlayerSceneRuntime | null>(null)
 const state = shallowRef<PlayerSceneState | null>(null)
+/** 可輸入的身高範圍；重建場景的空檔沿用上一次的 */
+const heightRange = shallowRef<[number, number]>()
 
 /** 換事件或改身高會重建場景：沿用使用者選好的視角與開關，改身高時連時間點也留著 */
 let previous: PlayerSceneState | null = null
@@ -52,6 +53,7 @@ function handleReady(next: PlayerSceneRuntime | null) {
     }
   }
   keepTime = false
+  heightRange.value = next.heightRangeCm
   runtime.value = next
 }
 
@@ -76,6 +78,29 @@ function togglePlay() {
   else
     runtime.value?.play()
 }
+
+const FAST_STEP_FRAMES = 10
+/** ← → 逐格、Shift 一次 10 格、空白鍵播放／暫停；焦點在會用到這些鍵的元件上時不攔（同打擊姿態模組） */
+function handleKeydown(event: KeyboardEvent) {
+  if (!runtime.value || event.altKey || event.ctrlKey || event.metaKey)
+    return
+  const target = event.target instanceof HTMLElement ? event.target : null
+  const usesArrows = target?.closest('input, textarea, select, [role="slider"], [role="combobox"], [role="listbox"], [contenteditable="true"]')
+  if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !usesArrows) {
+    const direction = event.key === 'ArrowLeft' ? -1 : 1
+    for (let i = 0; i < (event.shiftKey ? FAST_STEP_FRAMES : 1); i++)
+      runtime.value.stepFrame(direction)
+  }
+  else if (event.key === ' ' && !usesArrows && !target?.closest('button, a, [role="switch"]')) {
+    togglePlay()
+  }
+  else {
+    return
+  }
+  event.preventDefault()
+}
+onMounted(() => window.addEventListener('keydown', handleKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
 </script>
 
 <template>
@@ -86,8 +111,8 @@ function togglePlay() {
         <span class="text-sm">打者身高</span>
         <UInputNumber
           v-model="heightCm"
-          :min="BATTER_HEIGHT_RANGE_CM[0]"
-          :max="BATTER_HEIGHT_RANGE_CM[1]"
+          :min="heightRange?.[0]"
+          :max="heightRange?.[1]"
           :placeholder="runtime ? `約 ${Math.round(runtime.estimatedHeightCm)}` : ''"
           size="sm"
           class="w-32"
@@ -163,6 +188,13 @@ function togglePlay() {
         <USwitch :model-value="state.smoothing" label="平滑" @update:model-value="runtime.setSmoothing($event)" />
       </div>
     </template>
+
+    <p class="hidden flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-500 sm:flex dark:text-neutral-400">
+      <span class="flex items-center gap-1"><UKbd value="←" /><UKbd value="→" />逐格</span>
+      <span class="flex items-center gap-1"><UKbd value="Shift" />+<UKbd value="←" /><UKbd value="→" />一次 {{ FAST_STEP_FRAMES }} 格</span>
+      <span class="flex items-center gap-1"><UKbd value="Space" />播放／暫停</span>
+      <span>滑鼠：拖曳旋轉（俯視為平移） · 滾輪縮放</span>
+    </p>
 
     <p class="text-xs text-neutral-500 dark:text-neutral-400">
       {{ ZH_TW_LABELS.disclaimer }}

@@ -1,6 +1,6 @@
 import { Box3, Ray, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { focusDepth, mapShift, pivotDepth } from './cameraFocus'
+import { focusDepth, labelShift, mapShift, pivotDepth } from './cameraFocus'
 
 const eye = new Vector3(0, 2, 5)
 const forward = new Vector3(0, 0, -1)
@@ -64,5 +64,17 @@ describe('俯視平移的範圍', () => {
     target.add(mapShift(target, 200, 200))
     expect(target.x).toBeCloseTo(0)
     expect(target.z).toBeCloseTo(-48)
+  })
+})
+
+describe('距離標籤', () => {
+  it('靠近左右邊緣時移回畫面內，整塊都看得到', () => {
+    expect(-0.98 + labelShift(-0.98, 0.1)).toBeCloseTo(-0.88)
+    expect(1.1 + labelShift(1.1, 0.1)).toBeCloseTo(0.88)
+  })
+
+  it('本來就在畫面內或離畫面很遠時不移', () => {
+    expect(labelShift(0.5, 0.1)).toBe(0)
+    expect(labelShift(-2, 0.1)).toBe(0)
   })
 })

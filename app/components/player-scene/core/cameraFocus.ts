@@ -59,3 +59,11 @@ export function mapShift(target: Vector3, height: number, maxHeight: number): Ve
     MathUtils.clamp(target.z, FIELD_CENTER_Z - z, FIELD_CENTER_Z + z) - target.z,
   )
 }
+
+/** 標籤要往畫面內移多少才不會被左右邊緣切到；x 與半寬都是畫面座標（-1 到 1）。離畫面太遠就不移，讓標籤留在畫面外 */
+export function labelShift(x: number, halfWidth: number): number {
+  const limit = 1 - halfWidth - 0.02
+  if (Math.abs(x) > 1.3 || Math.abs(x) <= limit)
+    return 0
+  return Math.sign(x) * limit - x
+}

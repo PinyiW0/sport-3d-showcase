@@ -1,7 +1,7 @@
 import type { PoseFrameVec } from './types'
 import { Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { heightPivot, medianHeightM, scaleFrames } from './batterHeight'
+import { heightPivot, heightRangeCm, medianHeightM, scaleFrames } from './batterHeight'
 
 /** 直立的人：k 是身形比例 */
 function person(k: number): PoseFrameVec {
@@ -17,6 +17,13 @@ function person(k: number): PoseFrameVec {
 }
 
 describe('打者身高', () => {
+  it('少棒選手的資料可以輸入少棒的身高，成人資料則不行', () => {
+    const [youthMin, youthMax] = heightRangeCm(137)
+    expect(youthMin).toBeLessThan(135)
+    expect(youthMax).toBeGreaterThan(150)
+    expect(heightRangeCm(184)[0]).toBeGreaterThan(135)
+  })
+
   it('少數幾格骨架估得離譜時，身高不受影響', () => {
     expect(medianHeightM([person(1), person(1), person(3)])).toBeCloseTo(medianHeightM([person(1)]))
   })
