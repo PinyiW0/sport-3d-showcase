@@ -39,10 +39,12 @@ const RUNTIME_ALLOWED = {
   // BPE 揮棒結果：bpe-data 是三個模組共用的資料層，batter-pose 是其中唯一的 Three.js 版
   'bpe-data': [],
   'batter-pose': ['three'],
+  // 投手＋打者＋球場的擬真場景：沿用 bpe-data 的解析、batter-pose 的播放時鐘、baseball-field 的尺寸
+  'player-scene': ['three'],
 }
 
 // 測試檔專用：測試不隨模組進入執行期，放寬到測試框架與讀 fixture 的 node 內建模組
-const TEST_ONLY_ALLOWED = ['vitest', '@vue/test-utils', 'node:fs', 'node:path', 'node:url', 'node:process']
+const TEST_ONLY_ALLOWED = ['vitest', '@vue/test-utils', 'node:fs', 'node:path', 'node:url', 'node:process', 'node:zlib']
 
 const TEST_FILE = /\.(?:spec|test)\.ts$/
 const SOURCE_FILE = /\.(?:ts|vue)$/

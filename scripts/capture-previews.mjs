@@ -66,6 +66,7 @@ const MODULES = [
   'pitch-distribution',
   'pose-metrics-chart',
   'batter-pose-skeleton',
+  'player-scene',
   'contact-point-grid',
   'landing-field-chart',
 ]
@@ -75,12 +76,14 @@ const MODULES = [
  * （Plotly 的 scatter3d 也會退成 "WebGL is not supported"）。
  * 用 SwiftShader 走軟體渲染補上（慢但畫得出來）。
  */
-const WEBGL_ARGS = [
+const SOFTWARE_ARGS = [
   '--use-gl=angle',
   '--use-angle=swiftshader',
   '--enable-unsafe-swiftshader',
   '--ignore-gpu-blocklist',
 ]
+/** 擬真場景用軟體渲染會慢到自動降畫質；Mac 上加 PREVIEW_GPU=1 改用顯示晶片錄 */
+const WEBGL_ARGS = process.env.PREVIEW_GPU ? ['--use-angle=metal', '--enable-gpu'] : SOFTWARE_ARGS
 
 /** Nuxt devtools 的浮動列會被錄進畫面，錄製時蓋掉。 */
 const HIDE_DEVTOOLS_CSS = `
