@@ -17,7 +17,8 @@
 />
 ```
 
-- 換資料時改 `:key` 重新掛載。
+- 換資料或改身高時改 `:key` 重新掛載。
+- `batter-height-cm`：打者身高（150–205 cm），九宮格上下緣與人物大小照這個值；不給就由骨架估算（整段中位數）。球棒與來球維持實測位置，只有人縮放、雙手接回球棒，所以與實際身高差太多時握棒會不自然。
 - `runtime` 可用：`play`、`pause`、`seek`、`stepFrame`、`seekContact`、`setRate`、`setView`、`setNight`、`setSwingTrail`、`setAutoSlow`、`setSmoothing`、`subscribe`。
 - `change` 不含每幀的時間；時間軸請用 `runtime.subscribe`。
 - 文字預設繁體中文，另附 `JA_LABELS`；接 i18n 時自行組一份 `PlayerSceneLabels` 傳入。
@@ -46,6 +47,7 @@
 | `core/pitchPose.ts`、`core/bpePose.ts`、`core/poseFilter.ts`、`core/poseSampling.ts` | 解析資料、補缺值與低通、依時間取姿勢 |
 | `core/poseRetarget.ts`、`core/footPlant.ts`、`core/pitcherPlacement.ts` | 關節轉骨頭旋轉、腳掌貼地、投手站上投手丘 |
 | `core/gripPose.ts`、`core/gripIk.ts`、`core/gripRoll.ts`、`core/handPose.ts`、`core/ballGrip.ts` | 握棒、握球與手指 |
+| `core/batterHeight.ts` | 估算打者身高、依輸入身高縮放人物 |
 | `core/followThrough.ts`、`core/crouchPose.ts`、`core/catcherMitt.ts`、`core/fielderTurn.ts` | 資料外的模擬動作、捕手、守備員 |
 | `core/incomingBall.ts`、`core/pitchMetrics.ts`、`core/pitchPath.ts`、`core/ballTrail.ts`、`core/swingTrail.ts`、`core/contact.ts` | 來球、球路、揮棒軌跡、擊球點 |
 | `core/slowMotion.ts` | 擊球慢動作 |

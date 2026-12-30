@@ -20,6 +20,8 @@ const props = withDefaults(defineProps<{
   /** 投手 outcome.json 網址 */
   pitchUrl: string
   assets: PlayerSceneAssets
+  /** 打者身高（cm）；不給就由骨架估算。改變時要一起換 :key */
+  batterHeightCm?: number
   labels?: PlayerSceneLabels
   /** 畫布高度（px） */
   height?: number
@@ -69,7 +71,7 @@ onMounted(async () => {
     // 下載程式的期間可能已經離開頁面
     if (unmounted)
       return
-    const created = await PlayerSceneRuntime.create(hostRef.value!, { bpeUrl: props.bpeUrl, pitchUrl: props.pitchUrl, assets: props.assets })
+    const created = await PlayerSceneRuntime.create(hostRef.value!, { bpeUrl: props.bpeUrl, pitchUrl: props.pitchUrl, assets: props.assets, batterHeightCm: props.batterHeightCm })
     if (unmounted) {
       created.dispose()
       return

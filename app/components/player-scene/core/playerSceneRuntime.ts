@@ -17,6 +17,7 @@
  */
 import type { BufferGeometry, CanvasTexture, Material, Object3D, SkinnedMesh, Texture } from 'three'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
+import type { StrikeZoneBounds } from '../../baseball-field/core/fieldGeometry'
 import type { BpeMetricValue } from '../../bpe-data/core/types'
 import type { BpePose } from './bpePose'
 import type { ViewName } from './cameraViews'
@@ -44,6 +45,7 @@ import { parseBpeResult } from '../../bpe-data/core/parseBpeResult'
 import { disposeObject3D } from '../../scene3d/core/viewport'
 import { fetchAsset, fetchModel } from './assetLoader'
 import { createBallTrail, updateBallTrail } from './ballTrail'
+import { BATTER_HEIGHT_RANGE_CM, heightPivot, medianHeightM, scaleFrames } from './batterHeight'
 import { readHitFlight, toBpePose } from './bpePose'
 import { focusDepth, mapShift, pivotDepth } from './cameraFocus'
 import { CAMERA_LIMITS, DEFAULT_FOV, VIEW_PRESETS } from './cameraViews'
@@ -69,7 +71,7 @@ import { parsePitchOutcome } from './pitchPose'
 import { BATTER_COLORS, CATCHER_COLORS, EXTRA_COLORS, FABRIC_REPEAT, FABRIC_ROUGHNESS, PITCHER_COLORS, styleMeshes } from './playerStyle'
 import { DEFAULT_CUTOFF_HZ, estimateSampleRateHz, smoothPoseFrames } from './poseFilter'
 import { calibrateSkeleton, DEFAULT_BONE_MAP, medianLegLengthM, PoseRetargeter, toThreeSpace } from './poseRetarget'
-import { ARM_JOINTS, estimateHeightM, flatGround, floorIndex, L_ANKLE, L_HIP, R_ANKLE, R_HIP, restAnkleHeight, samplePose, toVec } from './poseSampling'
+import { ARM_JOINTS, flatGround, floorIndex, L_ANKLE, L_HIP, R_ANKLE, R_HIP, restAnkleHeight, samplePose, toVec } from './poseSampling'
 import { createPostFx } from './postFx'
 import { createSeatGeometry, parseSeats } from './seats'
 import { addClouds, createBlobTexture, createGlowTexture, createLabelTexture, createSkyDome } from './skyAndSprites'
@@ -197,6 +199,8 @@ export interface PlayerSceneOptions {
   /** 投手 outcome.json 網址 */
   pitchUrl: string
   assets: PlayerSceneAssets
+  /** 打者身高（cm）：九宮格與人物大小照這個值；不給就由骨架估算 */
+  batterHeightCm?: number
   /** 載入後是否自動播放；預設依 prefers-reduced-motion（開啟減少動態時不自動播放） */
   autoplay?: boolean
 }
@@ -357,6 +361,12 @@ export class PlayerSceneRuntime {
   private contactFlash!: Sprite
   private landingRipple: Mesh<RingGeometry, MeshBasicMaterial> | null = null
   private zoneMark!: Group
+  /** 由骨架估出的打者身高（cm） */
+  readonly estimatedHeightCm: number
+  /** 實際採用的打者身高（cm） */
+  readonly batterHeightCm: number
+  /** 九宮格的上下左右緣（cm） */
+  readonly strikeZoneCm: StrikeZoneBounds
   private contactRing!: Mesh<RingGeometry, MeshBasicMaterial>
   private swingTrail!: ReturnType<typeof createSwingTrail>
   private swingTrailOn = true
@@ -573,7 +583,7 @@ export class PlayerSceneRuntime {
 
     const autoplay = options.autoplay ?? !window.matchMedia('(prefers-reduced-motion: reduce)').matches
     try {
-      const runtime = new PlayerSceneRuntime(container, playerGltf, stadiumGltf, fabricNormal, bpe, pitch, parsed.result.metrics, autoplay)
+      const runtime = new PlayerSceneRuntime(container, playerGltf, stadiumGltf, fabricNormal, bpe, pitch, parsed.result.metrics, autoplay, options.batterHeightCm)
       // 主體先出畫面，細節在背景接著載
       void runtime.loadDetails(loader, options.assets)
       return runtime
@@ -596,6 +606,7 @@ export class PlayerSceneRuntime {
     pitch: ReturnType<typeof parsePitchOutcome>,
     metrics: readonly BpeMetricValue[],
     autoplay: boolean,
+    batterHeightCm?: number,
   ) {
     this.metrics = metrics
     // 資料：原始（只補缺值）與平滑兩組，切換開關時直接換
@@ -616,6 +627,11 @@ export class PlayerSceneRuntime {
     })
     this.raw = build(false)
     this.smooth = build(true)
+    // 只縮放人：球棒與來球是實測位置，改了會和數據對不上，手由握棒計算接回球棒
+    const estimatedM = medianHeightM(this.smooth.batter)
+    this.estimatedHeightCm = estimatedM * 100
+    this.batterHeightCm = batterHeightCm == null ? this.estimatedHeightCm : MathUtils.clamp(batterHeightCm, ...BATTER_HEIGHT_RANGE_CM)
+    this.strikeZoneCm = getStrikeZone(this.batterHeightCm)
     this.series = this.smooth
     this.lowerHand = pickLowerHand(
       this.raw.batter.map(f => f.points[ARM_JOINTS[0][2]] ?? null),
@@ -631,6 +647,12 @@ export class PlayerSceneRuntime {
     this.contactFrame = nearestContactFrame(this.raw.bat, this.ball, floorIndex(this.series.batter, guessMs))
     this.batLength = medianBatLength(this.raw.bat) ?? 0.84
     const contactMs = this.series.batter[this.contactFrame]!.timestampMs
+    if (batterHeightCm != null) {
+      const ratio = this.batterHeightCm / this.estimatedHeightCm
+      const pivot = heightPivot(this.smooth.batter[this.contactFrame]!)
+      for (const series of [this.raw, this.smooth])
+        series.batter = scaleFrames(series.batter, ratio, pivot)
+    }
     const releaseMs = pitch.releaseMs ?? pitch.durationMs
     const atRelease: Array<Vector3 | null> = []
     samplePose(this.series.pitch, releaseMs, atRelease)
@@ -845,8 +867,8 @@ export class PlayerSceneRuntime {
     scene.add(this.batMesh)
 
     // 好球帶九宮格：立在本壘板前緣，寬 17 吋，高度取打者站姿的膝蓋到「肩與髖的中點」
-    // 上下緣用專案既有的 getStrikeZone（身高 × 固定比例）；身高由打者骨架各段長度相加估出
-    const zone = getStrikeZone(estimateHeightM(this.smooth.batter[0]!.points) * 100)
+    // 上下緣用專案既有的 getStrikeZone（身高 × 固定比例）
+    const zone = this.strikeZoneCm
     const zoneBottom = zone.bottom / 100
     const zoneHeight = (zone.top - zone.bottom) / 100
     // 用有粗細的長條而不是線：線在多數瀏覽器只有 1 像素寬。白條後面墊一層深色，白天、紅土前都看得清楚
@@ -1577,6 +1599,11 @@ export class PlayerSceneRuntime {
     this.listeners.add(fn)
     fn(this.snapshot())
     return () => this.listeners.delete(fn)
+  }
+
+  /** 目前時間（秒） */
+  get time(): number {
+    return this.timeSec
   }
 
   get duration(): number {
