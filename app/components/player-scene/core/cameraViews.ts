@@ -1,0 +1,39 @@
+/** 視角清單、鏡頭範圍與各視角的起始位置 */
+
+export const VIEW_NAMES = ['catcher', 'firstBase', 'thirdBase', 'top', 'pitcher', 'batterClose', 'pitcherClose'] as const
+
+export type ViewName = (typeof VIEW_NAMES)[number]
+
+export const CAMERA_LIMITS = {
+  minDistance: 1.2,
+  maxDistance: 60,
+  /** 鏡頭最低高度；投手丘附近要更高，才不會鑽進丘面 */
+  cameraMinY: 0.3,
+  cameraMinYOnMound: 0.6,
+  moundNearRadius: 4,
+  /** 往後縮放時鏡頭最高到這裡 */
+  maxHeight: 45,
+  /** 水平範圍：離原點不超過 95 m、本壘後方（+Z）不超過 15 m */
+  maxHorizontal: 95,
+  maxBehindHome: 15,
+  /** 俯視最高到這裡：剛好看到整座球場 */
+  mapMaxHeight: 365,
+}
+
+/**
+ * 預設鏡頭：位置與注視點（公尺）。全部在牆內（界外側牆約在邊線外 9–16 m、後擋牆在本壘後約 17 m），
+ * 離地 1.5–3 m（俯視除外）。俯視的位置刻意偏離正上方，避免與相機 up 向量平行
+ */
+export const DEFAULT_FOV = 40
+
+export const VIEW_PRESETS: Record<ViewName, { position: [number, number, number], target: [number, number, number], fov?: number }> = {
+  catcher: { position: [0, 2.2, 5.5], target: [0, 1.2, -9] },
+  firstBase: { position: [9, 2.3, 3.5], target: [-1, 1.1, -6.5] },
+  thirdBase: { position: [-9, 2.3, 3.5], target: [1, 1.1, -6.5] },
+  top: { position: [0, 76, -16], target: [0, 0, -21] },
+  // 像轉播一樣從中外野用長鏡頭拍：投手和打者的大小才不會差太多
+  pitcher: { position: [-2.5, 3.2, -38], target: [-0.3, 1.1, 0], fov: 17 },
+  // 從打者正面拍（右打者站三壘側）；左打者由 setView 左右對調
+  batterClose: { position: [2.5, 1.45, -2.9], target: [-0.35, 1.08, -0.3] },
+  pitcherClose: { position: [4.2, 1.5, -14.6], target: [0, 1.2, -18.2] },
+}

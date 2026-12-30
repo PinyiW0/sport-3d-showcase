@@ -2,7 +2,7 @@ import type { ModuleSpec } from './types'
 import { defineAsyncComponent } from 'vue'
 
 // 全部 3D 研究模組的登錄表。索引頁與展示頁都讀這裡。
-// done  = 研究告一段落（目前 11 個模組全部在此狀態）
+// done  = 研究告一段落
 // wip   = 有可運作實作可點進去看，但還在調整
 // planned = 尚未動工，四個必備區塊先給文字輪廓、參考資料選填
 
@@ -78,6 +78,24 @@ export const modules: ModuleSpec[] = [
       '程式生成素體（圓柱四肢＋關節球＋定向橢球軀幹，不載模型檔）',
       '骨架疊顯（x-ray，關閉 depthTest）',
       '缺測 keypoint 線性補值',
+      'Vue 3 / Nuxt 4',
+    ],
+  },
+  {
+    slug: 'player-scene',
+    title: '投打 3D 場景',
+    sport: 'baseball',
+    status: 'wip',
+    category: 'batter',
+    summary: '把投手與打者的關節資料套到穿球衣的 3D 人物上，放進一座完整球場播放一次投打。可切換七個視角與日夜燈光，出手後顯示投球數據、擊球後顯示擊球數據；俯視可像地圖一樣拖曳，拉遠看到整座球場。',
+    tags: ['Three.js', 'pose', 'retarget', 'glTF', 'BPE'],
+    updated: '2026-12',
+    presentation: defineAsyncComponent(() => import('~/components/modules/PlayerSceneShowcase.vue')),
+    tech: [
+      'Three.js（GLTFLoader、SkinnedMesh、InstancedMesh、後製暗角與光暈）',
+      '人物與球場模型由 Blender 腳本產生（blender/player-scene/）',
+      '關節位置轉骨頭旋轉，依資料校正骨長；腳掌貼地、雙手握棒另外計算',
+      '主體先載入，立體座椅與縫線棒球在背景接著載；模型以 gzip 存放、瀏覽器解壓',
       'Vue 3 / Nuxt 4',
     ],
   },

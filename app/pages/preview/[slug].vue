@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { BatterLevel } from '~/components/baseball-field/core/batterLevels'
+import type { PlayerSceneRuntime } from '~/components/player-scene/core/playerSceneRuntime'
 import { BATTER_LEVELS, getStrikeZoneForLevel } from '~/components/baseball-field/core/batterLevels'
 import BaseballSpinViewer from '~/components/baseball-spin/BaseballSpinViewer.vue'
 import { parseSpinResult } from '~/components/baseball-spin/core/types'
@@ -13,6 +14,7 @@ import PitchDistribution from '~/components/pitch-distribution/PitchDistribution
 import Pose3dHuman from '~/components/pitch-pose/Pose3dHuman.vue'
 import Pose3dSkeleton from '~/components/pitch-pose/Pose3dSkeleton.vue'
 import PitchTrajectoryChart from '~/components/pitch-trajectory/PitchTrajectoryChart.vue'
+import PlayerScene3d from '~/components/player-scene/PlayerScene3d.vue'
 import { SERIES_METRIC_KEYS } from '~/components/pose-metrics-chart/core/types'
 import PoseMetricsChart from '~/components/pose-metrics-chart/PoseMetricsChart.vue'
 import {
@@ -185,7 +187,29 @@ function startSwingPreview() {
   swingPlayFrom ??= performance.now()
 }
 
+// --- player-scene：封面停在擊球瞬間，截完封面才從出手前開始播 ---
+const PLAYER_PREVIEW_START_SEC = 2.2
+const playerScene = usePlayerSceneAssets()
+const playerRuntime = shallowRef<PlayerSceneRuntime | null>(null)
+let playerFallback: ReturnType<typeof setTimeout> | undefined
+function startPlayerPreview() {
+  clearTimeout(playerFallback)
+  playerRuntime.value?.seek(PLAYER_PREVIEW_START_SEC)
+  playerRuntime.value?.play()
+}
+function handlePlayerReady(runtime: PlayerSceneRuntime | null) {
+  playerRuntime.value = runtime
+  if (!runtime)
+    return
+  runtime.pause()
+  runtime.setView('firstBase')
+  runtime.seekContact()
+  playerFallback = setTimeout(startPlayerPreview, 20_000)
+}
+
 onMounted(() => {
+  if (slug.value === 'player-scene')
+    window.addEventListener('preview-poster-taken', startPlayerPreview, { once: true })
   if (needsBt3d.value) {
     rotateTimer = setInterval(() => {
       if (pitches.value.length)
@@ -253,6 +277,8 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(swingRaf)
   clearTimeout(swingFallback)
   window.removeEventListener('preview-poster-taken', startSwingPreview)
+  clearTimeout(playerFallback)
+  window.removeEventListener('preview-poster-taken', startPlayerPreview)
 })
 
 const currentPitch = computed(() => pitches.value[rotatingIndex.value] ?? null)
@@ -314,6 +340,8 @@ const ready = computed(() => {
     return bpeLanding.value != null
   if (slug.value === 'batter-pose-skeleton')
     return bpeSwing.value != null
+  if (slug.value === 'player-scene')
+    return playerRuntime.value != null
   return false
 })
 </script>
@@ -412,6 +440,16 @@ const ready = computed(() => {
       :ball-model-url="asset('/models/baseball_detail.glb')"
       :interactive="false"
       dark
+    />
+
+    <PlayerScene3d
+      v-else-if="slug === 'player-scene'"
+      :bpe-url="playerScene.bpeUrl('longtan_20260512_152850_710')"
+      :pitch-url="playerScene.pitchUrl"
+      :assets="playerScene.assets"
+      :height="PREVIEW_HEIGHT"
+      :show-data="false"
+      @ready="handlePlayerReady"
     />
 
     <Pose3dHuman
