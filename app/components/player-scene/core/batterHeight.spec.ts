@@ -1,7 +1,7 @@
 import type { PoseFrameVec } from './types'
-import { Vector3 } from 'three'
+import { Line3, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { heightPivot, heightRangeCm, medianHeightM, scaleFrames } from './batterHeight'
+import { heightPivot, heightRangeCm, medianHeightM, moveBatWithHands, scaleFrames } from './batterHeight'
 
 /** 直立的人：k 是身形比例 */
 function person(k: number): PoseFrameVec {
@@ -41,5 +41,21 @@ describe('打者身高', () => {
     const [scaled] = scaleFrames([frame], 0.9, heightPivot(frame))
     expect(scaled!.points[9]).toBeNull()
     expect(frame.points[0]!.y).toBeCloseTo(1.6)
+  })
+})
+
+describe('縮放後的球棒', () => {
+  const contact = new Vector3(0, 0.8, -0.6)
+  const bat = [0, 400].map(timestampMs => ({ timestampMs, points: [new Vector3(0, 1, 0), new Vector3(0, 0.75, -0.8)] }))
+  const line = (points: Array<Vector3 | null>) => new Line3(points[0]!, points[1]!)
+  const gap = (points: Array<Vector3 | null>) => line(points).closestPointToPoint(contact, true, new Vector3()).distanceTo(contact)
+
+  it('握把跟著手移動、球棒長度不變，擊球時仍打在原本的位置', () => {
+    const [atContact, later] = moveBatWithHands(bat, 0.85, new Vector3(0, 0, 0.3), 0, contact)
+    expect(atContact!.points[0]!.y).toBeCloseTo(0.85)
+    expect(line(atContact!.points).distance()).toBeCloseTo(line(bat[0]!.points).distance())
+    expect(gap(atContact!.points)).toBeLessThan(gap(bat[0]!.points) + 0.02)
+    // 離擊球夠久時只平移，不轉向
+    expect(line(later!.points).delta(new Vector3()).normalize().dot(line(bat[1]!.points).delta(new Vector3()).normalize())).toBeCloseTo(1)
   })
 })

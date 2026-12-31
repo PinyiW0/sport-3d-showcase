@@ -50,14 +50,19 @@ const FIELD_HALF = { x: 85, z: 72 }
  * 俯視像看地圖：畫面中心留在球場裡。拉得越高能移動的範圍越小，拉到最高時剛好置中、看到全場。
  * @returns 注視點要修正多少；鏡頭要跟著移同樣的距離
  */
-export function mapShift(target: Vector3, height: number, maxHeight: number): Vector3 {
+export function mapShift(target: Vector3, height: number, maxHeight: number, nearReach = FIELD_HALF.z): Vector3 {
   const room = 1 - MathUtils.clamp(height / maxHeight, 0, 1)
   const [x, z] = [FIELD_HALF.x * room, FIELD_HALF.z * room]
   return new Vector3(
     MathUtils.clamp(target.x, -x, x) - target.x,
     0,
-    MathUtils.clamp(target.z, FIELD_CENTER_Z - z, FIELD_CENTER_Z + z) - target.z,
+    MathUtils.clamp(target.z, FIELD_CENTER_Z - z, FIELD_CENTER_Z + nearReach * room) - target.z,
   )
+}
+
+/** 俯視起始中心在本壘後方很遠時，往後能移動的範圍要放寬到剛好到得了（給 mapShift 的 nearReach） */
+export function mapNearReach(centerZ: number, height: number, maxHeight: number): number {
+  return Math.max(FIELD_HALF.z, (centerZ - FIELD_CENTER_Z) / (1 - height / maxHeight))
 }
 
 /** 標籤要往畫面內移多少才不會被左右邊緣切到；x 與半寬都是畫面座標（-1 到 1）。離畫面太遠就不移，讓標籤留在畫面外 */

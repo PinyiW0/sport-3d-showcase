@@ -11,6 +11,12 @@ describe('擊球瞬間', () => {
     expect(nearestContactFrame(bat([0.8, 0.8, 0.8, 0.8]), ball, 1)).toBe(2)
   })
 
+  it('擊球那一格沒量到球時，用資料給的擊球點仍找得到球棒碰球的那一格', () => {
+    const swing = [2, 1, 0.1, 0.9].map((y, i) => ({ timestampMs: i * 8, points: [new Vector3(0, y, 0), new Vector3(0.8, y, 0)] }))
+    const point = new Vector3(0.5, 0, 0)
+    expect(nearestContactFrame(swing, swing.map(() => point), 1)).toBe(2)
+  })
+
   it('只在前後幾格內找，附近沒有球時維持原本那一格', () => {
     expect(nearestContactFrame(bat([0.8, 0.8, 0.8, 0.8]), ball, 0, 1)).toBe(1)
     expect(nearestContactFrame(bat([0.8, 0.8]), [null, null], 1)).toBe(1)

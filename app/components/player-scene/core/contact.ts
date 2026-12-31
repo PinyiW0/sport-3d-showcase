@@ -5,7 +5,10 @@
 import type { PoseFrameVec } from './types'
 import { Line3, Vector3 } from 'three'
 
-/** 在 guess 前後各 reach 格內，找球棒離球最近的那一格；附近沒有球或球棒時回傳 guess */
+/**
+ * 在 guess 前後各 reach 格內，找球棒離球最近的那一格；附近沒有球或球棒時回傳 guess。
+ * 資料有給擊球點時，每一格都傳同一個點：擊球那一格常常沒量到球，拿附近幾格的球代替會偏幾十公分
+ */
 export function nearestContactFrame(
   bat: readonly PoseFrameVec[],
   ball: ReadonlyArray<Vector3 | null>,

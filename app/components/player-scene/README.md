@@ -18,8 +18,8 @@
 ```
 
 - 換資料或改身高時改 `:key` 重新掛載。
-- `batter-height-cm`：打者身高（cm），可用範圍是 `runtime.heightRangeCm`（估算身高的 82%～112%），九宮格上下緣與人物大小照這個值；不給就由骨架估算（整段中位數）。球棒與來球維持實測位置，只有人縮放、雙手接回球棒，所以與實際身高差太多時握棒會不自然。
-- `runtime` 可用：`play`、`pause`、`seek`、`stepFrame`、`seekContact`、`setRate`、`setView`、`setNight`、`setSwingTrail`、`setAutoSlow`、`setSmoothing`、`subscribe`。
+- `batter-height-cm`：打者身高（cm），可用範圍是 `runtime.heightRangeCm`（估算身高的 82%～112%），九宮格上下緣與人物大小照這個值；不給就由骨架估算（整段中位數）。來球與擊球點維持實測位置；人縮放後握把跟著手移動，擊球前後球棒轉向對準原本的擊球位置，所以此時的球棒角度是示意。
+- `runtime` 可用：`play`、`pause`、`seek`、`stepFrame`、`seekContact`、`setRate`、`setView`、`setNight`、`setSwingTrail`、`setAutoSlow`、`setFollowBall`（擊球後鏡頭跟著球；使用者途中自己動鏡頭就會停止）、`setSmoothing`、`subscribe`。
 - `change` 不含每幀的時間；時間軸請用 `runtime.subscribe`。
 - 文字預設繁體中文，另附 `JA_LABELS`；接 i18n 時自行組一份 `PlayerSceneLabels` 傳入。
 - 完整的控制列範例：`app/components/modules/PlayerSceneShowcase.vue`、`PlayerSceneTimeline.vue`。
@@ -85,7 +85,7 @@ for f in player.glb stadium.glb stadium_seats.bin; do gzip -9 -n -c blender/play
 
 ## 已知限制
 
-- 兩筆資料不是同一球，只是示意。球路到達擊球點的方向與速度照打者那一球的實測（這批樣本約時速 53～61 公里），從投手到本壘前約 3 公尺的弧線是推算；沒量到來球時才用時速 130 公里模擬。
+- 兩筆資料不是同一球，只是示意。球路到達擊球點的方向與速度照打者那一球的實測（這批樣本約時速 52～61 公里），從投手到本壘前約 3 公尺的弧線是推算；沒量到來球時才用時速 130 公里模擬。
 - 九宮格上的紅色圓點是推估的進壘位置（擊球前量到的來球延伸到九宮格平面），不是量測值；擊球點本身是資料，以白色光圈標示。
 - 前臂扭轉、手指、頭部朝向為推估（資料只有位置）；捕手與資料範圍外的動作為模擬。
 - 球場備援尺寸未對龍潭球場實測，僅為預設，尺寸採美國職棒規格。

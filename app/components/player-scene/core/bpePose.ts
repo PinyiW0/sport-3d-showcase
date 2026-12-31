@@ -20,6 +20,8 @@ export interface BpePose {
   ball: Array<BpePoint3 | null>
   /** 擊球時間（毫秒，同 body 的時間軸）；資料沒有擊球點時為 null */
   contactMs: number | null
+  /** 資料給的擊球點（cm、z-up）；沒有時為 null */
+  contactPoint: BpePoint3 | null
   /** 資料取樣率（Hz）；缺 sample_period_s 時為 null */
   sampleRateHz: number | null
   /** 擊球後的預測飛行；資料沒有落點時為 null */
@@ -96,6 +98,7 @@ export function toBpePose(result: BpeResult): BpePose | null {
     bat,
     ball,
     contactMs,
+    contactPoint: result.contact?.pointCm ?? null,
     sampleRateHz: swing.samplePeriodS ? 1 / swing.samplePeriodS : null,
     flight: null,
   }

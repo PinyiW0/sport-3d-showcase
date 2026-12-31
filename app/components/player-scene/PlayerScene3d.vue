@@ -23,7 +23,7 @@ const props = withDefaults(defineProps<{
   /** 打者身高（cm）；不給就由骨架估算。改變時要一起換 :key */
   batterHeightCm?: number
   labels?: PlayerSceneLabels
-  /** 畫布高度（px） */
+  /** 畫布高度（px）；手機上不超過畫面寬度的 1.1 倍 */
   height?: number
   /** 是否疊上投球、擊球數據卡 */
   showData?: boolean
@@ -39,6 +39,9 @@ const emit = defineEmits<{
   /** 時間以外的狀態改變（播放、視角、燈光…）；每幀的時間請自己訂閱 runtime */
   change: [state: PlayerSceneState]
 }>()
+
+/** 俯視時卡片放下方；手機太窄，放下方會蓋住本壘，改放上方的外野 */
+const MAP_CARD = 'top-2 @md:top-auto @md:bottom-4'
 
 const hostRef = ref<HTMLDivElement | null>(null)
 const loading = ref(true)
@@ -100,7 +103,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="@container relative w-full overflow-hidden bg-slate-950" :style="{ height: `${height}px` }" data-testid="player-scene">
+  <div class="@container relative w-full overflow-hidden bg-slate-950" :style="{ height: `min(${height}px, 110vw)` }" data-testid="player-scene">
     <div
       ref="hostRef"
       class="absolute inset-0 transition-opacity duration-400 motion-reduce:transition-none"
@@ -119,8 +122,8 @@ onBeforeUnmount(() => {
         :metrics="pitchMetrics"
         :labels="labels"
         :narrow="state?.view === 'top'"
-        class="pointer-events-none absolute left-4"
-        :class="[state?.view === 'pitcherClose' || state?.view === 'top' ? 'bottom-4' : 'top-4', afterContact && 'hidden @2xl:block']"
+        class="pointer-events-none absolute left-2 @md:left-4"
+        :class="[state?.view === 'pitcherClose' ? 'bottom-2 @md:bottom-4' : state?.view === 'top' ? MAP_CARD : 'top-2 @md:top-4', afterContact && 'hidden @2xl:block']"
       />
     </Transition>
     <Transition
@@ -134,8 +137,8 @@ onBeforeUnmount(() => {
         :metrics="metrics"
         :labels="labels"
         :narrow="state?.view === 'top'"
-        class="pointer-events-none absolute right-4"
-        :class="state?.view === 'top' ? 'bottom-4' : 'top-4'"
+        class="pointer-events-none absolute right-2 @md:right-4"
+        :class="state?.view === 'top' ? MAP_CARD : 'top-2 @md:top-4'"
       />
     </Transition>
     <div
