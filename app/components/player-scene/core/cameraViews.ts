@@ -37,3 +37,24 @@ export const VIEW_PRESETS: Record<ViewName, { position: [number, number, number]
   batterClose: { position: [2.5, 1.45, -2.9], target: [-0.35, 1.08, -0.3] },
   pitcherClose: { position: [4.2, 1.5, -14.6], target: [0, 1.2, -18.2] },
 }
+
+/**
+ * 俯視的起始鏡頭：平常看整個內野，落點在畫面外時才拉高到看得見落點。
+ * @param landing 落點（three 座標、公尺）；沒有落點時為 null
+ */
+export function mapPreset(landing: { x: number, z: number } | null, aspect: number): { position: [number, number, number], target: [number, number, number] } {
+  const { position, target } = VIEW_PRESETS.top
+  const slope = Math.tan(DEFAULT_FOV * Math.PI / 360)
+  const half = position[1] * slope
+  if (!landing)
+    return { position, target }
+  const margin = half * 0.25
+  const far = Math.min(target[2] - half, landing.z - margin)
+  const near = Math.max(target[2] + half, landing.z + margin)
+  const size = Math.max((near - far) / 2, (Math.abs(landing.x) + margin) / aspect)
+  const ratio = size / half
+  if (ratio <= 1)
+    return { position, target }
+  const centerZ = (near + far) / 2
+  return { position: [0, position[1] * ratio, centerZ + (position[2] - target[2]) * ratio], target: [0, 0, centerZ] }
+}

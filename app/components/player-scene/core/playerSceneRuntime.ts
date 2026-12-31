@@ -47,8 +47,8 @@ import { fetchAsset, fetchModel } from './assetLoader'
 import { createBallTrail, updateBallTrail } from './ballTrail'
 import { heightPivot, heightRangeCm, medianHeightM, scaleFrames } from './batterHeight'
 import { readHitFlight, toBpePose } from './bpePose'
-import { focusDepth, labelShift, mapShift, pivotDepth } from './cameraFocus'
-import { CAMERA_LIMITS, DEFAULT_FOV, VIEW_PRESETS } from './cameraViews'
+import { focusDepth, labelShift, mapNearReach, mapShift, pivotDepth } from './cameraFocus'
+import { CAMERA_LIMITS, DEFAULT_FOV, mapPreset, VIEW_PRESETS } from './cameraViews'
 import { mittWrist, planMitt } from './catcherMitt'
 import { medianBatLength, nearestContactFrame } from './contact'
 import { catcherSpec, crouchPoints, measureBody, overlapsZone, restingHand } from './crouchPose'
@@ -374,6 +374,8 @@ export class PlayerSceneRuntime {
   private swingTrailOn = true
   private autoSlow = true
   private contactFrame = 0
+  /** 資料給的擊球點 */
+  private measuredContact: Vector3 | null = null
   private batLength = 0.84
   private raw: Series
   private smooth: Series
@@ -397,6 +399,13 @@ export class PlayerSceneRuntime {
   private flightGroup: Group | null = null
   private flightArc: ReturnType<typeof createBallTrail> | null = null
   private flightLabel: Sprite | null = null
+  /** 落點的圓圈與圓點，大小隨鏡頭遠近調整 */
+  private landingMarks: Mesh[] = []
+  private landing: Vector3 | null = null
+  /** 落點記號與方向線的材質：俯視時蓋過看台屋頂 */
+  private mapOverlay: Material[] = []
+  /** 俯視往本壘後方能移多遠，見 mapNearReach */
+  private mapReach: number | undefined
   private flightLabelTexture: CanvasTexture | null = null
   /** 守備員腳下的假陰影，換燈光時依光的方向重新擺 */
   private extraShadows: InstancedMesh<CircleGeometry, MeshBasicMaterial> | null = null
@@ -648,7 +657,9 @@ export class PlayerSceneRuntime {
     const batterStartMs = bpe.body[0]!.timestampMs
     const batterEndMs = bpe.body.at(-1)!.timestampMs
     const guessMs = bpe.contactMs ?? (batterStartMs + batterEndMs) / 2
-    this.contactFrame = nearestContactFrame(this.raw.bat, this.ball, floorIndex(this.series.batter, guessMs))
+    const guessFrame = floorIndex(this.series.batter, guessMs)
+    this.measuredContact = bpe.contactPoint ? toVec(bpe.contactPoint) : null
+    this.contactFrame = nearestContactFrame(this.raw.bat, this.measuredContact ? this.raw.bat.map(() => this.measuredContact) : this.ball, guessFrame)
     this.batLength = medianBatLength(this.raw.bat) ?? 0.84
     const contactMs = this.series.batter[this.contactFrame]!.timestampMs
     if (batterHeightCm != null) {
@@ -662,7 +673,7 @@ export class PlayerSceneRuntime {
     samplePose(this.series.pitch, releaseMs, atRelease)
     const release = this.estimateBallInHand(atRelease, new Vector3()) ?? new Vector3(0, 1.8, MOUND_CENTER_Z + 1.8)
     const contact = this.contactPoint()
-    this.incoming = fitIncomingBall(this.ball, this.contactFrame, 1 / batterRate)
+    this.incoming = fitIncomingBall(this.ball, Math.min(this.contactFrame, guessFrame), 1 / batterRate)
     this.pitchPath = this.incoming ? measuredPitch(release, contact, this.incoming.velocity) : simulatePitch(release, contact, this.pitcherThrowsLeft)
     this.pitchMetrics = [
       ...incomingMetrics(this.incoming, -STRIKE_ZONE_Y_M),
@@ -1218,6 +1229,9 @@ export class PlayerSceneRuntime {
     // 落地漣漪：球落地時往外擴散一次
     const ripple = new Mesh(new RingGeometry(0.9, 1, 64), new MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, depthWrite: false }))
     this.landingRipple = ripple
+    this.landingMarks = [ring, dot]
+    this.mapOverlay = [material]
+    this.landing = end
     for (const mark of [ring, dot, ripple]) {
       mark.rotation.x = -Math.PI / 2
       mark.position.set(end.x, 0.06, end.z)
@@ -1229,6 +1243,7 @@ export class PlayerSceneRuntime {
     for (let from = gap; from + dash < length - gap; from += dash + gap)
       dashes.push(new PlaneGeometry(width, dash).translate(0, from + dash / 2, 0))
     const line = new Mesh(mergeGeometries(dashes), new MeshBasicMaterial({ color: FLIGHT_COLOR, transparent: true, opacity: 0.7, depthWrite: false }))
+    this.mapOverlay.push(line.material)
     line.rotation.set(-Math.PI / 2, 0, Math.atan2(-end.x, -end.z))
     line.position.y = 0.055
     // 距離標籤：永遠面向鏡頭
@@ -1448,7 +1463,7 @@ export class PlayerSceneRuntime {
       const ripple = (sinceContact - this.flightPath.durationSec) / RIPPLE_SEC
       if (this.landingRipple) {
         this.landingRipple.visible = ripple > 0 && ripple < 1
-        this.landingRipple.scale.setScalar(0.4 + 2.2 * Math.sqrt(Math.max(ripple, 0)))
+        this.landingRipple.scale.setScalar(this.markScale * (0.4 + 2.2 * Math.sqrt(Math.max(ripple, 0))))
         this.landingRipple.material.opacity = 1 - ripple
       }
     }
@@ -1535,7 +1550,7 @@ export class PlayerSceneRuntime {
 
   /** 擊球點：資料量到的球；那一格沒有球時用球棒的甜蜜點 */
   private contactPoint(): Vector3 {
-    const ball = this.ball[this.contactFrame]
+    const ball = this.measuredContact ?? this.ball[this.contactFrame]
     if (ball)
       return ball.clone()
     const [knob, head] = this.raw.bat[this.contactFrame]!.points
@@ -1561,11 +1576,21 @@ export class PlayerSceneRuntime {
     return trail
   }
 
+  /** 落點記號相對原尺寸的倍率：近看不擋畫面，俯視時也找得到 */
+  private get markScale(): number {
+    if (!this.landing)
+      return 1
+    const viewSize = this.camera.position.distanceTo(this.landing) * Math.tan(this.camera.fov * Math.PI / 360)
+    return MathUtils.clamp(viewSize * 0.08, 0.3, 2.2)
+  }
+
   /** 落點在畫面邊緣時，距離標籤往內移，字才不會被切掉 */
   private placeLabel(): void {
     const label = this.flightLabel
     if (!label)
       return
+    for (const mark of this.landingMarks)
+      mark.scale.setScalar(this.markScale)
     const at = label.position.clone().project(this.camera)
     const width = label.scale.x / (Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect)
     label.center.x = 0.5 - (at.z < 1 ? labelShift(at.x, width / 2) / width : 0)
@@ -1672,7 +1697,9 @@ export class PlayerSceneRuntime {
   }
 
   setView(name: ViewName): void {
-    const preset = VIEW_PRESETS[name]
+    const preset = name === 'top' ? { ...VIEW_PRESETS.top, ...mapPreset(this.landing, this.camera.aspect) } : VIEW_PRESETS[name]
+    if (name === 'top')
+      this.mapReach = mapNearReach(preset.target[2], preset.position[1], CAMERA_LIMITS.mapMaxHeight)
     this.fadeFrame()
     this.view = name
     this.camera.position.set(...preset.position)
@@ -1687,6 +1714,8 @@ export class PlayerSceneRuntime {
     // 俯視像看地圖：拖曳是平移，不旋轉；其他視角拖曳是旋轉
     const map = name === 'top'
     this.controls.enableRotate = !map
+    for (const material of this.mapOverlay)
+      material.depthTest = !map
     this.controls.screenSpacePanning = !map
     this.controls.maxDistance = map ? CAMERA_LIMITS.mapMaxHeight * 2 : CAMERA_LIMITS.maxDistance
     this.controls.mouseButtons.LEFT = map ? MOUSE.PAN : MOUSE.ROTATE
@@ -1760,7 +1789,7 @@ export class PlayerSceneRuntime {
       const sight = position.clone().sub(target)
       if (over > 0 && sight.y > 0)
         position.addScaledVector(sight, -over / sight.y)
-      const shift = mapShift(target, position.y, limits.mapMaxHeight)
+      const shift = mapShift(target, position.y, limits.mapMaxHeight, this.mapReach)
       position.add(shift)
       target.add(shift)
       return

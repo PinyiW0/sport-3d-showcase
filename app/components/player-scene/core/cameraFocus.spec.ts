@@ -1,6 +1,6 @@
 import { Box3, Ray, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { focusDepth, labelShift, mapShift, pivotDepth } from './cameraFocus'
+import { focusDepth, labelShift, mapNearReach, mapShift, pivotDepth } from './cameraFocus'
 
 const eye = new Vector3(0, 2, 5)
 const forward = new Vector3(0, 0, -1)
@@ -76,5 +76,13 @@ describe('距離標籤', () => {
   it('本來就在畫面內或離畫面很遠時不移', () => {
     expect(labelShift(0.5, 0.1)).toBe(0)
     expect(labelShift(-2, 0.1)).toBe(0)
+  })
+})
+
+describe('俯視落點在本壘後方很遠', () => {
+  it('起始中心不會被拉回球場裡；拉到最高時仍然置中看全場', () => {
+    const reach = mapNearReach(9, 158, 365)
+    expect(mapShift(new Vector3(0, 0, 9), 158, 365, reach).z).toBeCloseTo(0)
+    expect(9 + mapShift(new Vector3(0, 0, 9), 365, 365, reach).z).toBeCloseTo(-48)
   })
 })
