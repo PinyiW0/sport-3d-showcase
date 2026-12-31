@@ -58,3 +58,15 @@ export function mapPreset(landing: { x: number, z: number } | null, aspect: numb
   const centerZ = (near + far) / 2
   return { position: [0, position[1] * ratio, centerZ + (position[2] - target[2]) * ratio], target: [0, 0, centerZ] }
 }
+
+/** 後擋牆在本壘後約 17 m，界外側牆最遠約在邊線外 16 m */
+const BACKSTOP_M = 17
+const SIDE_WALL_M = 16
+
+/** 要不要顯示落點的距離標籤：投手近景會蓋住投手；落點在看台裡時，只有俯視看得到落點 */
+export function showsLandingLabel(view: ViewName, landing: { x: number, z: number }): boolean {
+  if (view === 'top')
+    return true
+  const outsideLine = (Math.abs(landing.x) + landing.z) / Math.SQRT2
+  return view !== 'pitcherClose' && landing.z < BACKSTOP_M && outsideLine < SIDE_WALL_M
+}

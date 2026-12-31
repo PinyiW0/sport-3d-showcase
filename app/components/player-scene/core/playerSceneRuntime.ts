@@ -48,7 +48,7 @@ import { createBallTrail, updateBallTrail } from './ballTrail'
 import { heightPivot, heightRangeCm, medianHeightM, scaleFrames } from './batterHeight'
 import { readHitFlight, toBpePose } from './bpePose'
 import { focusDepth, labelShift, mapNearReach, mapShift, pivotDepth } from './cameraFocus'
-import { CAMERA_LIMITS, DEFAULT_FOV, mapPreset, VIEW_PRESETS } from './cameraViews'
+import { CAMERA_LIMITS, DEFAULT_FOV, mapPreset, showsLandingLabel, VIEW_PRESETS } from './cameraViews'
 import { mittWrist, planMitt } from './catcherMitt'
 import { medianBatLength, nearestContactFrame } from './contact'
 import { catcherSpec, crouchPoints, measureBody, overlapsZone, restingHand } from './crouchPose'
@@ -1591,6 +1591,7 @@ export class PlayerSceneRuntime {
       return
     for (const mark of this.landingMarks)
       mark.scale.setScalar(this.markScale)
+    label.visible = showsLandingLabel(this.view, label.position)
     const at = label.position.clone().project(this.camera)
     const width = label.scale.x / (Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect)
     label.center.x = 0.5 - (at.z < 1 ? labelShift(at.x, width / 2) / width : 0)

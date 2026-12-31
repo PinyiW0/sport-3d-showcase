@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FOV, mapPreset, VIEW_PRESETS } from './cameraViews'
+import { DEFAULT_FOV, mapPreset, showsLandingLabel, VIEW_PRESETS } from './cameraViews'
 
 /** 地面上的點離畫面中心多遠（1 是邊緣），鏡頭近似正上方 */
 function onScreen(view: ReturnType<typeof mapPreset>, x: number, z: number, aspect: number) {
@@ -19,6 +19,21 @@ describe('俯視的起始範圍', () => {
       expect(onScreen(view, x, z, 1.4)).toBeLessThan(1)
       expect(onScreen(view, 0, 0, 1.4)).toBeLessThan(1)
       expect(onScreen(view, 0, -39, 1.4)).toBeLessThan(1)
+    }
+  })
+})
+
+describe('落點的距離標籤', () => {
+  it('落點在場內時顯示，投手近景不顯示', () => {
+    expect(showsLandingLabel('catcher', { x: 2, z: -56 })).toBe(true)
+    expect(showsLandingLabel('firstBase', { x: 9, z: -5.6 })).toBe(true)
+    expect(showsLandingLabel('pitcherClose', { x: 2, z: -56 })).toBe(false)
+  })
+
+  it('落點在本壘後方或兩側看台裡時，只有俯視顯示', () => {
+    for (const landing of [{ x: 8, z: 59 }, { x: 60, z: -20 }]) {
+      expect(showsLandingLabel('pitcher', landing)).toBe(false)
+      expect(showsLandingLabel('top', landing)).toBe(true)
     }
   })
 })
