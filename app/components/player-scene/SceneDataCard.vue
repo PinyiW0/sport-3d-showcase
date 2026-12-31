@@ -20,19 +20,19 @@ defineProps<{
 <template>
   <section
     v-if="items.length > 0"
-    class="rounded-lg border-t-2 border-blue-600 bg-neutral-950/75 px-3 py-2.5 text-white @4xl:px-5 @4xl:py-4"
+    class="rounded-lg border-t-2 border-blue-600 bg-neutral-950/75 px-2 py-1.5 text-white @md:px-3 @md:py-2.5 @4xl:px-5 @4xl:py-4"
     :aria-label="title"
     :data-testid="testId"
   >
-    <h2 class="mb-1.5 text-xs font-semibold @4xl:mb-2 @4xl:text-sm">
+    <h2 class="mb-0.5 text-xs @md:mb-1.5 font-semibold @4xl:mb-2 @4xl:text-sm">
       {{ title }}
     </h2>
-    <dl class="grid gap-x-4 gap-y-1.5 @4xl:gap-x-6 @4xl:gap-y-3" :class="narrow ? 'grid-cols-2' : 'grid-cols-3'">
+    <dl class="grid gap-x-3 gap-y-0.5 whitespace-nowrap @md:gap-x-4 @md:gap-y-1.5 @4xl:gap-x-6 @4xl:gap-y-3" :class="narrow ? 'grid-cols-2' : 'grid-cols-3'">
       <div v-for="item in items" :key="item.key" class="flex flex-col" :title="item.hint">
         <dt class="text-xs text-neutral-300">
           {{ item.label }}
         </dt>
-        <dd class="text-base font-semibold @4xl:text-xl tabular-nums" :data-testid="`${testId}-${item.key}`">
+        <dd class="text-sm font-semibold @md:text-base @4xl:text-xl tabular-nums" :data-testid="`${testId}-${item.key}`">
           {{ item.text }}
         </dd>
       </div>

@@ -26,6 +26,16 @@ export const CAMERA_LIMITS = {
  */
 export const DEFAULT_FOV = 40
 
+/** 各視角的構圖是照這個寬高比擺的 */
+const FRAMED_ASPECT = 1.3
+
+/** 畫布比較窄（手機直立）時放寬視野，左右看得到的範圍才不會變少 */
+export function fitFov(fov: number, aspect: number): number {
+  if (aspect >= FRAMED_ASPECT)
+    return fov
+  return Math.atan(Math.tan(fov * Math.PI / 360) * FRAMED_ASPECT / aspect) * 360 / Math.PI
+}
+
 export const VIEW_PRESETS: Record<ViewName, { position: [number, number, number], target: [number, number, number], fov?: number }> = {
   catcher: { position: [0, 2.2, 5.5], target: [0, 1.2, -9] },
   firstBase: { position: [9, 2.3, 3.5], target: [-1, 1.1, -6.5] },
@@ -35,7 +45,8 @@ export const VIEW_PRESETS: Record<ViewName, { position: [number, number, number]
   pitcher: { position: [-2.5, 3.2, -38], target: [-0.3, 1.1, 0], fov: 17 },
   // 從打者正面拍（右打者站三壘側）；左打者由 setView 左右對調
   batterClose: { position: [2.5, 1.45, -2.9], target: [-0.35, 1.08, -0.3] },
-  pitcherClose: { position: [4.2, 1.5, -14.6], target: [0, 1.2, -18.2] },
+  // 投手擺在畫面偏右：左下角是投球數據卡，才不會蓋住跨步的腳
+  pitcherClose: { position: [3.84, 1.5, -14.18], target: [-0.36, 1.2, -17.78] },
 }
 
 /**
@@ -44,14 +55,13 @@ export const VIEW_PRESETS: Record<ViewName, { position: [number, number, number]
  */
 export function mapPreset(landing: { x: number, z: number } | null, aspect: number): { position: [number, number, number], target: [number, number, number] } {
   const { position, target } = VIEW_PRESETS.top
-  const slope = Math.tan(DEFAULT_FOV * Math.PI / 360)
-  const half = position[1] * slope
+  const half = position[1] * Math.tan(DEFAULT_FOV * Math.PI / 360)
   if (!landing)
     return { position, target }
   const margin = half * 0.25
   const far = Math.min(target[2] - half, landing.z - margin)
   const near = Math.max(target[2] + half, landing.z + margin)
-  const size = Math.max((near - far) / 2, (Math.abs(landing.x) + margin) / aspect)
+  const size = Math.max((near - far) / 2, (Math.abs(landing.x) + margin) / Math.max(aspect, FRAMED_ASPECT))
   const ratio = size / half
   if (ratio <= 1)
     return { position, target }

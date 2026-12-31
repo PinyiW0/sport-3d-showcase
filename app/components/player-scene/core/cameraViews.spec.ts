@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FOV, mapPreset, showsLandingLabel, VIEW_PRESETS } from './cameraViews'
+import { DEFAULT_FOV, fitFov, mapPreset, showsLandingLabel, VIEW_PRESETS } from './cameraViews'
 
 /** 地面上的點離畫面中心多遠（1 是邊緣），鏡頭近似正上方 */
 function onScreen(view: ReturnType<typeof mapPreset>, x: number, z: number, aspect: number) {
@@ -35,5 +35,14 @@ describe('落點的距離標籤', () => {
       expect(showsLandingLabel('pitcher', landing)).toBe(false)
       expect(showsLandingLabel('top', landing)).toBe(true)
     }
+  })
+})
+
+describe('窄畫布的視野', () => {
+  const halfWidth = (fov: number, aspect: number) => Math.tan(fov * Math.PI / 360) * aspect
+
+  it('手機直立時左右看得到的範圍不變少，寬畫布維持原本的視野', () => {
+    expect(halfWidth(fitFov(40, 0.85), 0.85)).toBeCloseTo(halfWidth(40, 1.3))
+    expect(fitFov(40, 1.6)).toBe(40)
   })
 })

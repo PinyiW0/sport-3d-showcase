@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ViewName } from '~/components/player-scene/core/cameraViews'
 import type { PlayerSceneRuntime, PlayerSceneState } from '~/components/player-scene/core/playerSceneRuntime'
-import { eventLabel } from '~/components/bpe-data/core/format'
+import { eventLabel, formatMetricBrief } from '~/components/bpe-data/core/format'
 import { ZH_TW_LABELS } from '~/components/player-scene/core/labels'
 import PlayerScene3d from '~/components/player-scene/PlayerScene3d.vue'
 import PlayerSceneTimeline from './PlayerSceneTimeline.vue'
@@ -16,11 +16,23 @@ const VIEWS = Object.keys(ZH_TW_LABELS.views) as ViewName[]
 
 const { assets, pitchUrl, bpeUrl } = usePlayerSceneAssets()
 const { entries } = useBpeEvents()
+const overview = useBpeOverview(entries)
 
 const eventId = ref(DEFAULT_EVENT_ID)
+/** 選單用飛行距離與初速分辨每一球；摘要還沒載入時先用編號與時間 */
+function hitLabel(index: number): string | null {
+  const outcome = overview.value.find(item => item.index === index)?.outcome
+  if (!outcome?.ok)
+    return null
+  const parts = ([['distance', '飛行'], ['exit_velocity', '初速']] as const).flatMap(([key, name]) => {
+    const metric = outcome.result.metrics.find(m => m.key === key)
+    return metric ? [`${name} ${formatMetricBrief(metric.value, metric.unit)}`] : []
+  })
+  return parts.length > 0 ? [`#${index}`, ...parts].join(' · ') : null
+}
 /** 沒有擊球點的事件接不上投手的時間軸，不列入選單 */
 const eventOptions = computed(() => entries.value.flatMap((entry, i) =>
-  entry.contact ? [{ label: eventLabel(i, entry), value: entry.event_id }] : [],
+  entry.contact ? [{ label: hitLabel(i) ?? eventLabel(i, entry), value: entry.event_id }] : [],
 ))
 
 const runtime = shallowRef<PlayerSceneRuntime | null>(null)
@@ -44,6 +56,7 @@ function handleReady(next: PlayerSceneRuntime | null) {
     next.setNight(previous.night)
     next.setSwingTrail(previous.swingTrail)
     next.setAutoSlow(previous.autoSlow)
+    next.setFollowBall(previous.followBall)
     next.setSmoothing(previous.smoothing)
     next.setRate(previous.rate)
     next.setView(previous.view)
@@ -185,6 +198,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
         <USwitch :model-value="state.night" label="夜間燈光" data-testid="player-scene-night" @update:model-value="runtime.setNight($event)" />
         <USwitch :model-value="state.swingTrail" label="揮棒軌跡" @update:model-value="runtime.setSwingTrail($event)" />
         <USwitch :model-value="state.autoSlow" label="擊球自動慢動作" @update:model-value="runtime.setAutoSlow($event)" />
+        <USwitch :model-value="state.followBall" label="擊球後鏡頭跟球" data-testid="player-scene-follow" @update:model-value="runtime.setFollowBall($event)" />
         <USwitch :model-value="state.smoothing" label="平滑" @update:model-value="runtime.setSmoothing($event)" />
       </div>
     </template>

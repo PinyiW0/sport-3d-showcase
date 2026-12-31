@@ -18,8 +18,8 @@
 ```
 
 - 換資料或改身高時改 `:key` 重新掛載。
-- `batter-height-cm`：打者身高（cm），可用範圍是 `runtime.heightRangeCm`（估算身高的 82%～112%），九宮格上下緣與人物大小照這個值；不給就由骨架估算（整段中位數）。球棒與來球維持實測位置，只有人縮放、雙手接回球棒，所以與實際身高差太多時握棒會不自然。
-- `runtime` 可用：`play`、`pause`、`seek`、`stepFrame`、`seekContact`、`setRate`、`setView`、`setNight`、`setSwingTrail`、`setAutoSlow`、`setSmoothing`、`subscribe`。
+- `batter-height-cm`：打者身高（cm），可用範圍是 `runtime.heightRangeCm`（估算身高的 82%～112%），九宮格上下緣與人物大小照這個值；不給就由骨架估算（整段中位數）。來球與擊球點維持實測位置；人縮放後握把跟著手移動，擊球前後球棒轉向對準原本的擊球位置，所以此時的球棒角度是示意。
+- `runtime` 可用：`play`、`pause`、`seek`、`stepFrame`、`seekContact`、`setRate`、`setView`、`setNight`、`setSwingTrail`、`setAutoSlow`、`setFollowBall`（擊球後鏡頭跟著球；使用者途中自己動鏡頭就會停止）、`setSmoothing`、`subscribe`。
 - `change` 不含每幀的時間；時間軸請用 `runtime.subscribe`。
 - 文字預設繁體中文，另附 `JA_LABELS`；接 i18n 時自行組一份 `PlayerSceneLabels` 傳入。
 - 完整的控制列範例：`app/components/modules/PlayerSceneShowcase.vue`、`PlayerSceneTimeline.vue`。
